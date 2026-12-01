@@ -98,20 +98,46 @@ Khi bỏ ngưỡng hub, số cạnh đã duyệt tăng từ 481 lên 1.013. Cả
 
 ## 7. Benchmark
 
-Dán bảng chính từ `out/benchmark.md`:
+Lượt chạy dùng 6 hệ thống trên cùng 25 câu, đủ 150 kết quả và không có lỗi thực thi. Accuracy là điểm judge trung bình. Chi phí mỗi câu tính các lượt gọi của hệ thống, chưa tính lượt chấm. Bảng theo nhóm, chi phí index và điểm từng câu nằm trong [out/benchmark.md](out/benchmark.md).
 
 | system | accuracy | gold-page recall | latency (s) | LLM calls | tokens in / out | cost / q (USD) | errors |
 |---|---|---|---|---|---|---|---|
+| closed_book | 44% | 0% | 15.26 | 1.0 | 52 / 45 | 0.0001 | 0 |
+| flat | 96% | 93% | 6.13 | 1.0 | 1000 / 85 | 0.0009 | 0 |
+| agentic | 98% | 92% | 32.46 | 2.2 | 1828 / 112 | 0.0009 | 0 |
+| wiki | 82% | 96% | 10.09 | 1.0 | 1681 / 81 | 0.0013 | 0 |
+| graph | 90% | 96% | 10.10 | 1.0 | 2649 / 81 | 0.0019 | 0 |
+| hybrid | 98% | 98% | 11.37 | 1.0 | 2728 / 91 | 0.0020 | 0 |
 
-1. Hệ thống thắng ở từng loại câu, và vì sao (1–2 câu cụ thể làm dẫn chứng): …
-2. Recall có giải thích được accuracy không? Trường hợp recall cao mà vẫn sai: …
-3. Điểm hoà vốn của wiki / graph (cách tính và kết quả): …
-4. Kiểm tra tay 5 câu: đồng ý với judge …/5. Thiên lệch có thể có khi judge cùng model với generator: …
+**Kết quả theo loại câu.** Flat, agentic và hybrid cùng đạt 100% ở nhóm aggregation và multi-hop. Cả năm hệ thống có truy hồi đạt 100% ở cross-component và unanswerable. Agentic và hybrid dẫn nhóm single-hop với 100%. Ví dụ, ở `q19`, agentic nêu đúng thay đổi về khai báo kiểu và hai cách khắc phục, còn flat gọi sai tên namespace cũ. Wiki dẫn riêng nhóm conflict với 1/1 câu vì nhận ra hai nguồn nói khác nhau về PDFKit.
 
-Giới hạn của kết quả (cỡ mẫu, số lần chạy, giá token có thật hay placeholder): …
+**Recall và chất lượng trả lời.** Ở `q11`, flat và graph đều tìm đủ 3/3 trang chuẩn nhưng chỉ đạt 0,5 vì chọn một vế của mâu thuẫn. Wiki tìm đủ nguồn nhưng đạt 0 ở `q01`, nơi câu trả lời thiếu lời gọi cụ thể `GraphNexus.webGLSupport()`. Hai trường hợp cho thấy tìm đúng trang mới chỉ là bước đầu. Model vẫn phải chọn và kết hợp đúng thông tin trong trang.
+
+**Điểm hòa vốn so với flat.** Lấy chi phí xây index chia cho mức tiết kiệm mỗi câu. Flat tốn 0,0008584 USD/câu, wiki tốn 0,0012836 và graph tốn 0,0019028. Cả wiki và graph đều có chi phí mỗi câu cao hơn flat, nên với mức đo này không có số câu nào bù được chi phí index tương ứng là 0,1311 và 0,2512 USD.
+
+**Đối chiếu thủ công 5 câu trả lời.** So với các ý trong đáp án tham chiếu, kết quả đối chiếu đồng ý với judge ở **3/5** trường hợp.
+
+| Cặp | Judge | Đối chiếu | Lý do |
+|---|---:|---:|---|
+| flat · `q01` | 1 | 1 | Nêu đúng `GraphNexus.webGLSupport()`. |
+| wiki · `q11` | 1 | 0,5 | Nêu hai vế mâu thuẫn nhưng bỏ chi tiết SVG-to-PDFKit là tùy chọn. |
+| graph · `q11` | 0,5 | 0,5 | Chỉ trình bày vế cần PDFKit. |
+| agentic · `q24` | 1 | 1 | Từ chối đúng khi tài liệu thiếu thông tin. Đây là điểm do quy tắc từ chối chuẩn. |
+| hybrid · `q23` | 1 | 0,5 | Giải thích đúng việc chỉ xét mục cấp cao nhất, nhưng nói Lens là mặc định cho open combos mà thiếu điều kiện combo hình tròn. |
+
+Cùng một model làm generator và judge có thể ưu ái cách diễn đạt quen thuộc hoặc đánh giá cao câu dài. Hai trường hợp lệch điểm trong mẫu này cho thấy judge có thể bỏ qua điều kiện cụ thể. Mẫu kiểm tra nhỏ chưa đủ để ước lượng mức thiên lệch.
+
+**Bootstrap theo cặp.** Lấy mẫu 25 ID câu hỏi có hoàn lại 1.000 lần với seed 17. Mỗi mẫu giữ cùng ID cho hai hệ thống, lấy hiệu điểm trung bình rồi lấy phân vị 2,5% và 97,5%. Kết quả tính bằng điểm phần trăm.
+
+| So với flat | Chênh lệch | Khoảng tin cậy 95% |
+|---|---:|---:|
+| agentic | +2 | [0, +6] |
+| wiki | −14 | [−26, −2] |
+| graph | −6 | [−14, 0] |
+| hybrid | +2 | [0, +6] |
+
+Khoảng của agentic, graph và hybrid đều chạm 0. Chênh lệch +2 điểm của agentic và hybrid vì vậy chưa đủ để kết luận chúng hơn flat. Wiki thấp hơn flat trên mẫu này, dù xử lý được câu mâu thuẫn duy nhất. Đây là một lượt chạy với 25 câu và một judge. Chi phí là ước tính từ đơn giá ShopAIKey đã cấu hình. Latency dùng thời gian LLM ghi trong cache nếu lớn hơn thời gian chạy đo lại.
 
 ## 8. Khuyến nghị
 
-> *"Với một bộ tài liệu SDK thật của công ty, tôi sẽ chọn … vì …"*
-
-(3–5 câu, dựa trên số liệu ở mục 7.)
+Với bộ tài liệu SDK của một công ty, tôi sẽ bắt đầu bằng flat RAG vì đa số câu hỏi thường chỉ cần tìm đúng hướng dẫn hoặc tên hàm. Trong benchmark này, flat đạt 96% với thời gian trả lời trung bình 6,13 giây và chỉ gọi model một lần cho mỗi câu. Agentic và hybrid cùng đạt 98%, nhưng với 25 câu thử, mức chênh lệch đó chưa đủ để tôi áp dụng chúng cho mọi câu hỏi. Tôi sẽ dùng thêm wiki cho những chủ đề có tài liệu dễ mâu thuẫn giữa các phiên bản, vì ở câu về PDFKit, wiki đã chỉ ra được cả hai vế và dẫn nguồn cho người đọc kiểm tra.

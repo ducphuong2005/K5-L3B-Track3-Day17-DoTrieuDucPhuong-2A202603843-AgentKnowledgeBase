@@ -65,18 +65,36 @@ Index wiki cuối có **22 chủ đề từ 110 trang**, với **16 trang gần 
 
 ## 5. Knowledge graph
 
-| Loại node / quan hệ | Số lượng | Lớp |
-|---|---|---|
-| … | … | … |
+Đồ thị từ 110 trang có **1.443 node và 4.198 cạnh**. Khi tên thực thể trùng với một symbol API, lớp LLM dùng lại node symbol đã có.
 
-- Tỉ lệ triple bị loại: sai ontology …%, sai evidence …%.
-- 3 triple hữu ích nhất: …
-- 1 triple sai lọt qua bộ lọc, và vì sao lọt: …
+| Lớp | Node được tạo theo loại | Cạnh theo quan hệ |
+|---|---|---|
+| Metadata | Page 110, Section 11, Symbol 266, Object 11 | **1.242** gồm IN_SECTION 110, NEXT 95, LINKS_TO 347, MENTIONS 434, MEMBER_OF 256 |
+| LLM | Feature 278, Option 262, Value 205, Method 89, Component 75, Library 53, Event 50, Mode 33 | **1.031** gồm CONFIGURED_BY 382, REQUIRES 215, DEFAULT_IS 148, PART_OF 145, IGNORES 57, ALTERNATIVE_TO 49, INCOMPATIBLE_WITH 20, REPLACED_BY 15 |
+| Suy ra | Dùng lại các node hiện có | **1.925** gồm MENTIONED_IN 1.429 và RELATED 496. Hai trang có cạnh RELATED theo cả hai chiều khi cùng nhắc đến ít nhất hai thực thể hoặc symbol. |
+
+Trong **1.040 triple đề xuất**, 3 triple (0,29%) bị loại vì quan hệ ngoài ontology và 6 (0,58%) vì bằng chứng không đạt điều kiện đối chiếu với trang gốc. Bộ lọc giữ 1.031 triple, trong đó 8 triple có kiểu thực thể lạ được chuẩn hóa về `Feature`. Chi phí index ước tính là **0,2512 USD** cho 110 lượt gọi, 109.737 token vào và 70.700 token ra.
+
+Ba triple sau trả lời trực tiếp các câu hỏi về phụ thuộc hoặc cấu hình:
+
+- `map mode → REQUIRES → Leaflet.js` cho biết cần nạp thư viện nào trước khi hiển thị bản đồ. Nguồn `graph-nexus-basics-map-mode`.
+- `aggregateLinks → CONFIGURED_BY → aggregateByDirection` chỉ ra tùy chọn để tách các liên kết theo hướng khi gộp. Nguồn `examples-aggregatedlinks`.
+- `PDF Export → DEFAULT_IS → fitTo: 'view'` cho biết phạm vi xuất mặc định là vùng đang hiển thị. Nguồn `graph-nexus-features-pdf-export`.
+
+Một triple sai đã lọt qua là `PDF export → REQUIRES → SVG-to-PDFKit`. Trang `graph-nexus-integrations-third-party-libraries` viết “can also use SVG-to-PDFKit”. Trích dẫn khớp trang và `REQUIRES` thuộc ontology, nhưng câu gốc mô tả một tùy chọn. Phép kiểm tra từ ngữ chưa phân biệt được hai ý này.
 
 ## 6. GraphRAG
 
-- q11: trang nào lọt vào subgraph? So với top-6 của flat: …
-- Bỏ hub cut-off thì sao (số node, chất lượng câu trả lời): …
+Với `q11` về phụ thuộc của PDF export, GraphRAG bắt đầu từ ba thực thể PDF export, export, Nexus và ba trang BM25 xếp đầu là Third-party Libraries, Security và Architecture. Cả hai cấu hình đều mở rộng hai bước theo cạnh vào và cạnh ra.
+
+| Cấu hình | Node tới được | Cạnh đã duyệt | Trang tới được | Trang chuẩn tới được |
+|---|---:|---:|---:|---:|
+| Dừng mở rộng ở hub có bậc > 40, trừ seed | 255 | 481 | 53 | 3/3 |
+| Bỏ ngưỡng hub | 453 | 1.013 | 99 | 3/3 |
+
+Flat top-6 trả về sáu trang theo thứ tự Third-party Libraries, Security, Architecture, Nexus Documentation, Chart Export và PDF Export. GraphRAG cũng đưa đoạn văn của cả ba trang chuẩn vào ngữ cảnh. Sáu trang cung cấp đoạn văn cho cả hai cấu hình graph là PDF Export, Security, Architecture, Timeline JS Export, Third-party Libraries và Upgrading. Danh sách đầy đủ các trang đã duyệt và hai câu trả lời được lưu trong kết quả chạy cục bộ `out/q11_graph_comparison.json`.
+
+Khi bỏ ngưỡng hub, số cạnh đã duyệt tăng từ 481 lên 1.013. Cả hai câu trả lời đều nói cần PDFKit và SVG-to-PDFKit là tùy chọn. Cả hai đều bỏ sót vế “PDF writer được tích hợp sẵn” của trang PDF Export, dù trang này xuất hiện trong ngữ cảnh. Trên riêng `q11`, mở rộng thêm 46 trang vẫn chưa giúp model nêu được mâu thuẫn giữa các nguồn.
 
 ## 7. Benchmark
 

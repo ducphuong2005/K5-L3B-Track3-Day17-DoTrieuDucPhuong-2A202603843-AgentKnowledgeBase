@@ -6,9 +6,9 @@
 
 ## 0. Đọc repo (mục 0.1)
 
-1. Vì sao benchmark công bằng giữa các hệ thống? Token của các thread song song được cộng vào đâu?
-2. Metadata của một trang trong `data/raw/`; `prev/next`, `links`, `symbols` dùng ở phần nào?
-3. Các loại câu hỏi trong `questions.json`; loại nào bạn đoán flat RAG sẽ thua (ghi lại để đối chiếu ở mục 7)?
+1. Sáu hệ thống cùng trả lời 25 câu, dùng cùng model strong để sinh câu trả lời và cùng quy tắc chấm. Nhờ vậy, tôi có thể so sánh các cách truy hồi trên cùng một bộ câu hỏi. Mỗi thread đếm token riêng. Khi dùng `imap` hoặc `pmap` để xử lý song song, bộ đếm của các worker được cộng vào bộ đếm của thread gọi. Trong benchmark, `run_one()` chốt số token của từng cặp hệ thống–câu hỏi trước khi gọi judge, nên lượt chấm được tách khỏi chi phí trả lời.
+2. Đầu mỗi tệp trong `data/raw/` có `url`, `title`, `section`, `prev`, `next`, `links` và `symbols`. Khi đọc tệp, chương trình lấy `slug` từ tên tệp và tách phần nội dung thành `markdown`. Crawler dùng `prev` và `next` để tìm thêm trang. Agentic RAG dùng `links` và `next` khi gọi `follow_links`. Graph dùng `next` cho cạnh `NEXT`, `links` cho cạnh `LINKS_TO` và `symbols` cho cạnh `MENTIONS` nối trang với các tên API mà trang nhắc đến.
+3. Bộ câu hỏi có 13 câu `single_hop`, 4 câu `multi_hop`, 3 câu `cross_component`, 2 câu `aggregation`, 2 câu `unanswerable` và 1 câu `conflict`. Nhìn vào cách flat RAG lấy một lượt top 6, tôi dự đoán nó dễ gặp khó ở nhóm `multi_hop` và `conflict`. Ví dụ, câu về PDFKit cần đặt hai nguồn cạnh nhau. Nếu đoạn lấy được chỉ nói PDFKit là bắt buộc, câu trả lời dễ bỏ sót nguồn nói bộ ghi PDF đã được tích hợp sẵn.
 
 ## 1. Khám phá corpus
 
